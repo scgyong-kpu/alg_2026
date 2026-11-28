@@ -3,7 +3,7 @@
 from math import dist, inf
 from random import randrange
 
-import pyvisalgo as va
+from welzl import welzl
 
 
 def farthest_point(nearest, centers):
@@ -58,7 +58,18 @@ def group_points(centers, nearest):
     return groups
 
 
+def cluster_radii(points, groups):
+    """센터 인덱스별로 해당 그룹의 최소 원 반지름을 구한다."""
+    radii = {}
+    for center, members in groups.items():
+        _, _, radius = welzl(points[index] for index in members)
+        radii[center] = radius
+    return radii
+
+
 if __name__ == "__main__":
+    import pyvisalgo as va
+
     vis = va.visualizer("clustering")
     while va.running():
         data = va.next_data(__file__)
@@ -73,11 +84,14 @@ if __name__ == "__main__":
                 break
 
             groups = group_points(centers, nearest)
+            radii = cluster_radii(data.positions, groups)
             for owner, members in groups.items():
                 names = ", ".join(data.vertices[index] for index in members)
-                print(f"{data.vertices[owner]} · {len(members)}개: {names}")
+                print(f"{data.vertices[owner]} · 최소 원 r={radii[owner]:.2f} · {len(members)}개: {names}")
+            max_enclosing_radius = max(radii.values())
             max_nearest_distance = max(distance for distance, _ in nearest)
-            print(f"센터 {len(centers)}개 · 최대 최근접 거리 {max_nearest_distance:.2f}")
+            print(f"센터 {len(centers)}개 · 가장 큰 최소 원 반지름 {max_enclosing_radius:.2f}"
+                  f" · 최대 최근접 거리 {max_nearest_distance:.2f}")
             vis_next_center = farthest_point(nearest, centers)
             vis.finish_center(vis_next_center, max_nearest_distance)
             if vis.wait() != "next_center":
