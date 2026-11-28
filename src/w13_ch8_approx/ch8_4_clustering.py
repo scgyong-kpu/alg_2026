@@ -1,6 +1,7 @@
 """가장 먼 점을 다음 센터로 고르는 클러스터링 실습."""
 
 from math import inf
+from random import randrange
 
 import pyvisalgo as va
 
@@ -11,8 +12,15 @@ def farthest_point(distances, centers):
 
 
 def add_center(points, centers, nearest, distances, vis=None, start=None):
-    """센터를 하나 선택하고 각 점의 최근접 센터와 거리를 갱신한다."""
-    pass
+    """시작 점이 지정되면 그 점을, 없으면 무작위 점을 첫 센터로 고른다."""
+    if not points or centers:
+        return None
+
+    center = randrange(len(points)) if start is None else start
+    centers.append(center)
+    if vis:
+        vis.begin_center(center, inf, None)
+    return center
 
 
 if __name__ == "__main__":
@@ -23,4 +31,5 @@ if __name__ == "__main__":
         nearest = [None] * len(data.positions)
         distances = [inf] * len(data.positions)
         vis.setup(data, centers, nearest, distances)
+        add_center(data.positions, centers, nearest, distances, vis, getattr(data, "start", None))
         vis.wait()
