@@ -16,12 +16,11 @@ class ClusteringVisualizer(PlaneVisualizer):
     show_links = True
     show_circles = True
 
-    def setup(self, data, centers, nearest, distances):
+    def setup(self, data, centers, nearest):
         self.points = [SimpleNamespace(x=x, y=y) for x, y in data.positions]
         self.names = data.vertices
         self.centers = centers
         self.nearest = nearest
-        self.distances = distances
         self.center_colors = {}
         self.cluster_members = {}
         self.cluster_circles = {}
@@ -182,7 +181,7 @@ class ClusteringVisualizer(PlaneVisualizer):
                 pygame.draw.circle(self.screen, self.center_colors[center], origin,
                                    marker_radius, self.view.length(1))
         if self.show_links:
-            for index, owner in enumerate(self.nearest):
+            for index, (_, owner) in enumerate(self.nearest):
                 if owner is not None and index != owner:
                     if index == self.active_point and self.previous_owner is not None:
                         continue
@@ -204,7 +203,8 @@ class ClusteringVisualizer(PlaneVisualizer):
         selected = set(self.centers)
         for index, position in enumerate(points):
             center = index in selected or index == self.active_center
-            color = self.center_colors.get(self.nearest[index], colors.TEXT_MUTED)
+            distance, owner = self.nearest[index]
+            color = self.center_colors.get(owner, colors.TEXT_MUTED)
             if center:
                 color = self.center_colors[index]
             radius = self.view.length(9 if center else 5)
@@ -220,7 +220,7 @@ class ClusteringVisualizer(PlaneVisualizer):
                 circle = display_circles.get(index)
                 value = f"r={circle[2]:.1f}" if circle is not None else None
             else:
-                value = f"{self.distances[index]:.1f}" if self.nearest[index] is not None else None
+                value = f"{distance:.1f}" if owner is not None else None
             if value is not None:
                 label = self.font(14).render(value, True, color)
                 self.screen.blit(label, (position[0] - label.get_width() // 2,
