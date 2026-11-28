@@ -14,7 +14,7 @@ def farthest_point(distances, centers):
 
 
 def add_center(points, centers, nearest, distances, vis=None, start=None):
-    """첫 센터를 고르거나 기존 센터에서 가장 먼 점을 다음 센터로 고른다."""
+    """센터를 하나 고르고 각 점의 최근접 센터와 거리를 갱신한다."""
     if not points:
         return None
 
@@ -32,8 +32,8 @@ def add_center(points, centers, nearest, distances, vis=None, start=None):
     distances[center] = 0
     if vis:
         vis.begin_center(center, previous_distance, previous_owner)
-    if len(centers) > 1:  # 이번 단계에서는 두 번째 센터를 고른 뒤 나머지 점의 거리 갱신은 미룬다.
-        return center
+        if vis.stopped():
+            return None
 
     for index, point in enumerate(points):
         if vis and vis.stopped():
@@ -41,10 +41,14 @@ def add_center(points, centers, nearest, distances, vis=None, start=None):
         if index == center:
             continue
         distance = dist(point, points[center])
-        nearest[index] = center  # 거리와 함께 가장 가까운 센터의 인덱스를 기록한다.
-        distances[index] = distance
+        previous_distance = distances[index]
+        previous_owner = nearest[index]
+        changed = distance < previous_distance
+        if changed:
+            nearest[index] = center  # 거리와 함께 가장 가까운 센터의 인덱스를 기록한다.
+            distances[index] = distance
         if vis:
-            vis.compare(index, inf, distance, True, None)
+            vis.compare(index, previous_distance, distance, changed, previous_owner)
     return center
 
 
@@ -56,11 +60,11 @@ if __name__ == "__main__":
         nearest = [None] * len(data.positions)
         distances = [inf] * len(data.positions)
         vis.setup(data, centers, nearest, distances)
-        center = add_center(data.positions, centers, nearest, distances, vis, getattr(data, "start", None))
-        if center is not None and not vis.stopped():
-            vis.finish_center(farthest_point(distances, centers), max(distances))
-        if vis.wait() == "next_center":
-            center = add_center(data.positions, centers, nearest, distances, vis)
+        while va.running():
+            center = add_center(data.positions, centers, nearest, distances, vis, getattr(data, "start", None))
             if center is not None and not vis.stopped():
-                vis.msg_action("두 번째 센터를 골랐다. 나머지 점의 최근접 센터는 아직 갱신하지 않았다.")
-            vis.wait()
+                radius = max(distances)
+                print(f"센터 {len(centers)}개 · 최대 최근접 거리 {radius:.2f}")
+                vis.finish_center(farthest_point(distances, centers), radius)
+            if vis.wait() != "next_center":
+                break
