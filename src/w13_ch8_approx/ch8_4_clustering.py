@@ -50,6 +50,14 @@ def add_center(points, centers, nearest, vis=None, start=None):
     return center
 
 
+def group_points(centers, nearest):
+    """센터 인덱스별로 소속 점의 인덱스를 모은다."""
+    groups = {center: [] for center in centers}
+    for index, (_, owner) in enumerate(nearest):
+        groups[owner].append(index)
+    return groups
+
+
 if __name__ == "__main__":
     vis = va.visualizer("clustering")
     while va.running():
@@ -59,10 +67,18 @@ if __name__ == "__main__":
         vis.setup(data, centers, nearest)
         while va.running():
             center = add_center(data.positions, centers, nearest, vis, getattr(data, "start", None))
-            if center is not None and not vis.stopped():
-                max_nearest_distance = max(distance for distance, _ in nearest)
-                print(f"센터 {len(centers)}개 · 최대 최근접 거리 {max_nearest_distance:.2f}")
-                vis_next_center = farthest_point(nearest, centers)
-                vis.finish_center(vis_next_center, max_nearest_distance)
+            completed = center is not None and not vis.stopped()
+            if not completed:
+                vis.wait()
+                break
+
+            groups = group_points(centers, nearest)
+            for owner, members in groups.items():
+                names = ", ".join(data.vertices[index] for index in members)
+                print(f"{data.vertices[owner]} · {len(members)}개: {names}")
+            max_nearest_distance = max(distance for distance, _ in nearest)
+            print(f"센터 {len(centers)}개 · 최대 최근접 거리 {max_nearest_distance:.2f}")
+            vis_next_center = farthest_point(nearest, centers)
+            vis.finish_center(vis_next_center, max_nearest_distance)
             if vis.wait() != "next_center":
                 break
