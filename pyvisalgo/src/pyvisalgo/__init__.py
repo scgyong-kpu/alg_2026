@@ -37,6 +37,7 @@ from .visualizers.coin_change import CoinChangeVisualizer
 from .visualizers.huffman import HuffmanVisualizer
 from .visualizers.job_sched import JobScheduleVisualizer
 from .visualizers.bin_packing import BinPackingVisualizer
+from .visualizers.clustering import ClusteringVisualizer
 from .visualizers.set_cover import CitySetCoverVisualizer, CoverComparisonVisualizer, SetCoverVisualizer
 from .visualizers.heap_queue import HeapQueueVisualizer
 from .visualizers.knight import KnightsTourVisualizer
@@ -50,6 +51,8 @@ def visualizer(name, enabled=True):
         return DummyVisualizer()
     if name == "bin_packing":
         return BinPackingVisualizer("Bin Packing")
+    if name == "clustering":
+        return ClusteringVisualizer("Clustering")
     if name == "find_max":
         return FindMaxVisualizer("Find Max")
     if name == "search_seq":
