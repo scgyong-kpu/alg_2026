@@ -21,6 +21,7 @@ class ClusteringVisualizer(PlaneVisualizer):
         self.names = data.vertices
         self.centers = centers
         self.nearest = nearest
+        self.nearest_is_list = isinstance(nearest, list)
         self.center_colors = {}
         self.cluster_members = {}
         self.cluster_circles = {}
@@ -31,7 +32,7 @@ class ClusteringVisualizer(PlaneVisualizer):
         self.previous_owner = None
         self.link_progress = 1.0
         self.next_center = None
-        self.radius = None
+        self.max_nearest_distance = None
         self.set_data_info(data)
         self.msg_action("첫 센터를 고른다.")
         self._fit_map()
@@ -119,16 +120,16 @@ class ClusteringVisualizer(PlaneVisualizer):
             self.animated_circles.clear()
             self.link_progress = 1.0
 
-    def finish_center(self, next_center, radius):
+    def finish_center(self, next_center, max_nearest_distance):
         self.active_center = None
         self.active_point = None
         self.previous_owner = None
         self.next_center = next_center
-        self.radius = radius
+        self.max_nearest_distance = max_nearest_distance
         if next_center is None:
             self.msg_action("모든 점이 센터로 선택되었다.")
         else:
-            self.msg_action(f"최대 최근접 거리 {radius:.2f} · 다음 센터 후보 {self.names[next_center]}")
+            self.msg_action(f"최대 최근접 거리 {max_nearest_distance:.2f} · 다음 센터 후보 {self.names[next_center]}")
         self.draw()
         self.section_end()
 
@@ -150,6 +151,17 @@ class ClusteringVisualizer(PlaneVisualizer):
         return self.view.point(self.origin_x + (point.x - self.min_x) * self.scale,
                                self.origin_y - (point.y - self.min_y) * self.scale)
 
+    def _nearest_record(self, index):
+        if self.nearest_is_list:
+            return self.nearest[index]
+        entry = self.nearest.get(index)
+        if entry is not None:
+            negative_distance, owner = entry
+            return -negative_distance, owner
+        if index in self.centers:
+            return 0, index
+        return inf, None
+
     def _update_circles(self):
         for center in self.dirty_circles:
             points = [(self.points[i].x, self.points[i].y) for i in sorted(self.cluster_members[center])]
@@ -162,8 +174,8 @@ class ClusteringVisualizer(PlaneVisualizer):
         self.text(self.title, 55, 29, 42, bold=True)
         self.text(f"점 {len(self.points)}개 · 센터 {len(self.centers)}개", 310, 43, 24)
         self.text(self.messages["dataset"], 655, 46, 19, colors.TEXT_MUTED)
-        if self.radius is not None:
-            self.right_text(f"최대 최근접 거리 {self.radius:.2f}", 1545, 43, 23, colors.YELLOW)
+        if self.max_nearest_distance is not None:
+            self.right_text(f"최대 최근접 거리 {self.max_nearest_distance:.2f}", 1545, 43, 23, colors.YELLOW)
         self.rect(*self.plane_rect, colors.PANEL_DARK, colors.BORDER)
         if not self.points:
             return
@@ -171,6 +183,7 @@ class ClusteringVisualizer(PlaneVisualizer):
         clip = self.screen.get_clip()
         self.screen.set_clip(self.plane_screen_rect())
         points = [self._screen_point(point) for point in self.points]
+        nearest = [self._nearest_record(index) for index in range(len(points))]
         self._update_circles()
         display_circles = self.cluster_circles | self.animated_circles
         if self.show_circles:
@@ -181,7 +194,7 @@ class ClusteringVisualizer(PlaneVisualizer):
                 pygame.draw.circle(self.screen, self.center_colors[center], origin,
                                    marker_radius, self.view.length(1))
         if self.show_links:
-            for index, (_, owner) in enumerate(self.nearest):
+            for index, (_, owner) in enumerate(nearest):
                 if owner is not None and index != owner:
                     if index == self.active_point and self.previous_owner is not None:
                         continue
@@ -203,7 +216,7 @@ class ClusteringVisualizer(PlaneVisualizer):
         selected = set(self.centers)
         for index, position in enumerate(points):
             center = index in selected or index == self.active_center
-            distance, owner = self.nearest[index]
+            distance, owner = nearest[index]
             color = self.center_colors.get(owner, colors.TEXT_MUTED)
             if center:
                 color = self.center_colors[index]
